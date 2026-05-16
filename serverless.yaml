@@ -1,17 +1,39 @@
-service: sls-nest-9
+service: line-shift-manager
 
 useDotenv: true
 
-# Plugin settings
 plugins:
   - serverless-offline
   - serverless-deployment-bucket
+
 provider:
   name: aws
   region: ap-northeast-1
   runtime: nodejs18.x
   environment:
     ACCOUNT_ID: ${env:ACCOUNT_ID}
+    LINE_CHANNEL_ACCESS_TOKEN: ${env:LINE_CHANNEL_ACCESS_TOKEN}
+    LINE_CHANNEL_SECRET: ${env:LINE_CHANNEL_SECRET}
+    ADMIN_USER_IDS: ${env:ADMIN_USER_IDS, ""}
+    USERS_TABLE: ${self:service}-users-${sls:stage}
+    SHIFTS_TABLE: ${self:service}-shifts-${sls:stage}
+    SESSIONS_TABLE: ${self:service}-sessions-${sls:stage}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+            - dynamodb:Scan
+          Resource:
+            - !GetAtt UsersTable.Arn
+            - !GetAtt ShiftsTable.Arn
+            - !Sub "${ShiftsTable.Arn}/index/*"
+            - !GetAtt SessionsTable.Arn
   deploymentBucket:
     name: ${self:service}-${aws:accountId}-${sls:stage}
     serverSideEncryption: AES256
@@ -19,7 +41,7 @@ provider:
 custom:
   prune:
     automatic: true
-    number: 3 # Save up to 3 versions
+    number: 3
 
 functions:
   main:
@@ -31,22 +53,6 @@ functions:
       - http:
           method: ANY
           path: '{proxy+}'
-    layers:
-      - { Ref: NodeLambdaLayer }
-
-  # Single service execution
-  hello:
-    handler: dist/function/hello.handler
-    events:
-      - http:
-          method: GET
-          path: /hello
-    layers:
-      - { Ref: NodeLambdaLayer }
-
-  # Single batch execution
-  hello-batch:
-    handler: dist/function/hello.handler
     layers:
       - { Ref: NodeLambdaLayer }
 
@@ -64,25 +70,59 @@ layers:
   node:
     path: layer/modules/node
     name: ${self:service}-${sls:stage}-nodeLayer
-    description: Description of what the lambda layer does 
+    description: Node.js dependencies layer
     compatibleRuntimes:
       - nodejs18.x
     package:
       patterns:
         - node_modules/**
 
-#resources:
-#  Resources:
-#    DynamoDbUser:
-#      Type: AWS::DynamoDB::Table
-#      Properties:
-#        AttributeDefinitions:
-#          - AttributeName: id
-#            AttributeType: S
-#        KeySchema:
-#          - AttributeName: id
-#            KeyType: HASH
-#        ProvisionedThroughput:
-#          ReadCapacityUnits: 1
-#          WriteCapacityUnits: 1
-#        TableName: user-${sls:stage}
+resources:
+  Resources:
+    UsersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-users-${sls:stage}
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+        BillingMode: PAY_PER_REQUEST
+
+    ShiftsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-shifts-${sls:stage}
+        AttributeDefinitions:
+          - AttributeName: shiftId
+            AttributeType: S
+          - AttributeName: userId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: shiftId
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: userId-index
+            KeySchema:
+              - AttributeName: userId
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+        BillingMode: PAY_PER_REQUEST
+
+    SessionsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-sessions-${sls:stage}
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+        BillingMode: PAY_PER_REQUEST
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true

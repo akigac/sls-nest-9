@@ -24,6 +24,9 @@
     "deploy:prd": "sls deploy --stage prd --aws-profile user"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1048.0",
+    "@aws-sdk/lib-dynamodb": "^3.1048.0",
+    "@line/bot-sdk": "^11.0.0",
     "@nestjs/class-validator": "^0.13.4",
     "@nestjs/common": "^9.3.12",
     "@nestjs/core": "^9.3.12",
@@ -32,7 +35,8 @@
     "aws-lambda": "^1.0.7",
     "reflect-metadata": "^0.1.13",
     "rimraf": "^4.4.1",
-    "rxjs": "^7.8.0"
+    "rxjs": "^7.8.0",
+    "uuid": "^14.0.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^9.3.0",
@@ -43,6 +47,7 @@
     "@types/jest": "29.5.0",
     "@types/node": "^18.15.11",
     "@types/supertest": "^2.0.12",
+    "@types/uuid": "^11.0.0",
     "@typescript-eslint/eslint-plugin": "^5.57.0",
     "@typescript-eslint/parser": "^5.57.0",
     "eslint": "^8.37.0",
